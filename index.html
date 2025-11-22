@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Puesto de Limonada - Contabilidad</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuración de Tailwind para usar la fuente Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* Estilos personalizados para la interfaz de juego en móvil */
+        .glass-card {
+            background-color: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(200, 200, 200, 0.5);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .text-limon { color: #facc15; } /* Amarillo limón */
+        .bg-limon { background-color: #facc15; }
+    </style>
+</head>
+<body class="min-h-screen p-2 sm:p-4">
+
+    <!-- Contenedor Principal Adaptable -->
+    <div id="app" class="max-w-4xl mx-auto space-y-4">
+        
+        <!-- Encabezado y Resumen Diario -->
+        <header class="bg-white p-4 rounded-xl shadow-lg flex flex-col sm:flex-row justify-between items-center space-y-2 sm:space-y-0">
+            <h1 class="text-2xl font-bold text-gray-800 flex items-center">
+                <span class="mr-2 text-limon text-3xl">🍋</span> Simulador Contable
+            </h1>
+            <div class="text-sm font-semibold">
+                Día <span id="currentDay" class="text-blue-600">1</span> de <span id="totalDays">7</span> | Caja: <span id="cajaTotal" class="text-green-600">€ 100.00</span>
+            </div>
+        </header>
+
+        <!-- Último Evento / Mensaje -->
+        <div id="resumenDiario" class="p-3 text-sm rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-medium">
+            Mensaje: Cargando estado inicial...
+        </div>
+
+        <!-- Layout de Columnas: Acciones (Izquierda) y Estado (Derecha) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            
+            <!-- Columna 1: Acciones (Opciones de Jugador) -->
+            <div class="lg:col-span-2 space-y-4">
+                
+                <!-- ACCIÓN 1: COMPRAR INGREDIENTES -->
+                <div class="glass-card p-4 rounded-xl">
+                    <h2 class="text-xl font-semibold mb-3 border-b pb-2 text-gray-700">🛒 1. Comprar y Fijar Precios</h2>
+                    
+                    <!-- COMPRAS -->
+                    <div class="mb-4 p-3 bg-gray-50 rounded-lg">
+                        <h3 class="font-bold mb-2">Comprar Inventario</h3>
+                        <div class="grid grid-cols-3 gap-2 mb-3">
+                            <input type="number" id="buyLimones" placeholder="Limones (uds)" value="100" class="p-2 border rounded-md text-sm">
+                            <input type="number" id="buyAzucar" placeholder="Azúcar (uds)" value="100" class="p-2 border rounded-md text-sm">
+                            <input type="number" id="buyVasos" placeholder="Vasos (uds)" value="100" class="p-2 border rounded-md text-sm">
+                        </div>
+                        <button onclick="handleBuy()" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition duration-200 shadow-md">
+                            Comprar Ahora
+                        </button>
+                    </div>
+
+                    <!-- PRECIO -->
+                    <div class="p-3 bg-gray-50 rounded-lg">
+                        <h3 class="font-bold mb-2">Fijar Precio de Venta (Actual: <span id="currentPrice" class="text-green-600">€ 1.00</span>)</h3>
+                        <div class="flex space-x-2">
+                            <input type="number" step="0.01" id="newPrice" placeholder="Nuevo Precio (€)" value="1.00" class="p-2 border rounded-md text-sm flex-grow">
+                            <button onclick="handleSetPrice()" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition duration-200 shadow-md">
+                                Fijar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ACCIÓN 2: PRODUCIR Y PUBLICIDAD -->
+                <div class="glass-card p-4 rounded-xl">
+                    <h2 class="text-xl font-semibold mb-3 border-b pb-2 text-gray-700">🏭 2. Producción y Marketing</h2>
+                    
+                    <!-- PRODUCCIÓN -->
+                    <div class="mb-4 p-3 bg-gray-50 rounded-lg">
+                        <h3 class="font-bold mb-2">Producir Limonada (Existencias: <span id="limonadaInv">0</span> uds)</h3>
+                        <div class="flex space-x-2">
+                            <input type="number" id="produceQty" placeholder="Cantidad a producir (uds)" value="50" class="p-2 border rounded-md text-sm flex-grow">
+                            <button onclick="handleProduce()" class="bg-yellow-500 hover:bg-yellow-600 text-gray-800 font-bold py-2 px-4 rounded-lg transition duration-200 shadow-md">
+                                Producir
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">Consumirá ingredientes del inventario.</p>
+                    </div>
+
+                    <!-- PUBLICIDAD (Gasto Operativo) -->
+                    <div class="p-3 bg-gray-50 rounded-lg">
+                        <h3 class="font-bold mb-2">Gasto de Publicidad para Simulación de Ventas</h3>
+                        <div class="flex space-x-2">
+                            <input type="number" step="0.01" id="adSpend" placeholder="Gasto (€)" value="0" class="p-2 border rounded-md text-sm flex-grow">
+                            <button onclick="handleSimulate(false)" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg transition duration-200 shadow-md" id="btnSimulateWithAd">
+                                Simular y Gastar
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">Este gasto se aplica solo al simular el día.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Columna 2: Estado del Juego (Inventario y Simulación) -->
+            <div class="lg:col-span-1 space-y-4">
+                
+                <!-- SIMULACIÓN DEL DÍA -->
+                <div class="glass-card p-4 rounded-xl bg-limon/20 border-limon">
+                    <h2 class="text-xl font-semibold mb-3 border-b-2 border-limon pb-2 text-gray-800">☀️ 3. Simulación y Clima</h2>
+                    <p class="text-sm font-medium mb-4">El clima del <span class="font-bold text-blue-700">Día <span id="nextDay">2</span></span> será: <span id="climaPrevio" class="font-bold">Templado</span></p>
+                    <button onclick="handleSimulate(true)" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-extrabold py-3 px-4 rounded-lg transition duration-200 text-lg shadow-xl" id="btnSimulate">
+                        Avanzar al Día <span id="nextDayBtn">2</span>
+                    </button>
+                    <button onclick="handleReset()" class="w-full mt-2 bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg transition duration-200 shadow-md">
+                        Reiniciar Juego
+                    </button>
+                </div>
+
+                <!-- INVENTARIO FÍSICO -->
+                <div class="glass-card p-4 rounded-xl">
+                    <h2 class="text-xl font-semibold mb-3 border-b pb-2 text-gray-700">📦 Inventario Físico</h2>
+                    <ul class="text-sm space-y-1">
+                        <li>Limones (uds): <span id="invLimones" class="font-bold">0</span></li>
+                        <li>Azúcar (uds): <span id="invAzucar" class="font-bold">0</span></li>
+                        <li>Vasos (uds): <span id="invVasos" class="font-bold">0</span></li>
+                        <li>Limonada Preparada (uds): <span id="invLimonada" class="font-bold text-green-600">0</span></li>
+                        <li class="mt-2 pt-2 border-t text-gray-600">Producidas Hoy: <span id="prodHoy" class="font-bold">0</span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Tablas de Reportes Contables -->
+        <div class="space-y-4">
+            <!-- Pestañas -->
+            <div class="flex border-b">
+                <button id="tabBalance" onclick="showReport('balance')" class="p-3 text-sm font-medium border-b-2 border-blue-500 text-blue-600">Balance</button>
+                <button id="tabResultados" onclick="showReport('resultados')" class="p-3 text-sm font-medium text-gray-600 hover:text-blue-600">Cta. Resultados</button>
+                <button id="tabFlujo" onclick="showReport('flujo')" class="p-3 text-sm font-medium text-gray-600 hover:text-blue-600">Flujo de Caja</button>
+            </div>
+            
+            <!-- CONTENIDO DEL BALANCE -->
+            <div id="reportBalance" class="glass-card p-4 rounded-xl">
+                <h2 class="text-xl font-bold mb-3 text-gray-800">Estado de Situación (Balance)</h2>
+                <p id="balanceExplicacion" class="text-xs text-gray-500 mb-4"></p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- ACTIVO -->
+                    <div>
+                        <h3 class="font-bold text-lg bg-green-100 p-2 rounded">ACTIVO (<span id="totalActivo">0.00</span> €)</h3>
+                        <table class="w-full text-sm mt-2">
+                            <tr class="border-b"><td class="p-1">Efectivo / Caja</td><td id="activoCaja" class="text-right font-medium">0.00</td></tr>
+                            <tr class="border-b"><td class="p-1">Existencias (Ingredientes)</td><td id="activoIngredientes" class="text-right font-medium">0.00</td></tr>
+                            <tr class="border-b"><td class="p-1">Existencias (Limonada Prep.)</td><td id="activoLimonada" class="text-right font-medium">0.00</td></tr>
+                            <tr class="font-bold bg-green-50"><td class="p-1">TOTAL ACTIVO</td><td id="activoTotal" class="text-right">0.00</td></tr>
+                        </table>
+                    </div>
+                    <!-- PASIVO + PATRIMONIO -->
+                    <div>
+                        <h3 class="font-bold text-lg bg-red-100 p-2 rounded">PASIVO + PATRIMONIO NETO (<span id="totalPasivoPN">0.00</span> €)</h3>
+                        <table class="w-full text-sm mt-2">
+                            <tr class="font-bold bg-red-50"><td class="p-1">Patrimonio Neto</td><td class="text-right"></td></tr>
+                            <tr class="border-b"><td class="pl-3 p-1">Capital Inicial</td><td id="pnCapital" class="text-right">0.00</td></tr>
+                            <tr class="border-b"><td class="pl-3 p-1 text-blue-600">Resultado Acumulado (Beneficios)</td><td id="pnBeneficios" class="text-right text-blue-600 font-medium">0.00</td></tr>
+                            <tr class="font-bold bg-red-50"><td class="p-1">Pasivo (Deudas)</td><td class="text-right"></td></tr>
+                            <tr class="border-b"><td class="pl-3 p-1">Deuda C/P</td><td id="pasivoDeuda" class="text-right">0.00</td></tr>
+                            <tr class="font-bold bg-red-50"><td class="p-1">TOTAL PASIVO + PN</td><td id="pasivoPnTotal" class="text-right">0.00</td></tr>
+                        </table>
+                        <p id="balanceDescuadre" class="text-xs text-red-600 mt-2 font-bold"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTENIDO DE CUENTA DE RESULTADOS (Oculto por defecto) -->
+            <div id="reportResultados" class="glass-card p-4 rounded-xl hidden">
+                <h2 class="text-xl font-bold mb-3 text-gray-800">Cuenta de Resultados (Devengo Acumulado)</h2>
+                <p id="resultadosExplicacion" class="text-xs text-gray-500 mb-4"></p>
+                <table class="w-full text-sm">
+                    <tr class="bg-gray-100 font-bold border-b-2 border-gray-300"><td class="p-2">Concepto</td><td class="text-right">Monto (€)</td></tr>
+                    <tr class="border-b"><td class="p-2">Ingresos por Ventas</td><td id="resIngresos" class="text-right font-medium text-green-600">0.00</td></tr>
+                    <tr class="border-b"><td class="p-2">(-) Coste de Ventas (COGS)</td><td id="resCosteVentas" class="text-right font-medium text-red-600">0.00</td></tr>
+                    <tr class="bg-yellow-100 font-bold border-b-2 border-gray-300"><td class="p-2">MARGEN BRUTO</td><td id="resMargen" class="text-right">0.00</td></tr>
+                    <tr class="border-b"><td class="p-2">(-) Gastos Operativos (Publicidad)</td><td id="resGastosOp" class="text-right font-medium text-red-600">0.00</td></tr>
+                    <tr class="bg-blue-100 font-extrabold"><td class="p-2">BENEFICIO NETO ACUMULADO</td><td id="resBeneficio" class="text-right text-blue-700">0.00</td></tr>
+                </table>
+            </div>
+
+            <!-- CONTENIDO DEL FLUJO DE CAJA (Oculto por defecto) -->
+            <div id="reportFlujo" class="glass-card p-4 rounded-xl hidden">
+                <h2 class="text-xl font-bold mb-3 text-gray-800">Estado de Flujo de Efectivo (Caja)</h2>
+                <p id="flujoExplicacion" class="text-xs text-gray-500 mb-4"></p>
+                <table class="w-full text-sm">
+                    <tr class="bg-gray-100 font-bold border-b-2 border-gray-300"><td class="p-2">Concepto</td><td class="text-right">Monto (€)</td></tr>
+                    <tr class="border-b"><td class="p-2">Cobros Totales</td><td id="flujoCobros" class="text-right font-medium text-green-600">0.00</td></tr>
+                    <tr class="border-b"><td class="p-2">Pagos Totales</td><td id="flujoPagos" class="text-right font-medium text-red-600">0.00</td></tr>
+                    <tr class="bg-yellow-100 font-bold border-b-2 border-gray-300"><td class="p-2">FLUJO DE EFECTIVO NETO</td><td id="flujoNeto" class="text-right">0.00</td></tr>
+                    <tr class="bg-blue-100 font-extrabold"><td class="p-2">SALDO FINAL EN CAJA</td><td id="flujoCajaActual" class="text-right text-blue-700">0.00</td></tr>
+                </table>
+            </div>
+
+            <!-- TABLA DE HISTORIAL -->
+            <div id="history-container" class="glass-card p-4 rounded-xl">
+                <h2 class="text-xl font-bold mb-3 text-gray-800">📊 Historial Diario</h2>
+                <div class="overflow-x-auto">
+                    <table id="historyTable" class="min-w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="p-2 text-left">Día</th>
+                                <th class="p-2 text-left">Clima</th>
+                                <th class="p-2 text-right">Ventas (uds)</th>
+                                <th class="p-2 text-right">Ingresos (€)</th>
+                                <th class="p-2 text-right text-blue-700">Beneficio Diario (€)</th>
+                                <th class="p-2 text-right text-green-700">Caja Final (€)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Las filas se insertarán aquí por JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div> <!-- Fin de Tablas de Reportes -->
+
+    </div> <!-- Fin Contenedor Principal -->
+
+    <script>
+        // ESTO ES CRUCIAL: Debes reemplazar esta URL con la URL pública que te dará el servicio de hosting.
+        // Ejemplo: Si usas Render, podría ser https://simulador-limonada-abc1234.onrender.com
+        const API_BASE_URL = window.location.origin;
+        // const API_BASE_URL = 'http://localhost:5000'; // Usa esto solo para desarrollo local
+
+        // Variable global para el estado
+        let gameState = null;
+
+        // Función de utilidad para peticiones fetch
+        async function fetchApi(endpoint, method = 'GET', data = null) {
+            const url = `${API_BASE_URL}/api/${endpoint}`;
+            const options = {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            };
+            if (data) {
+                options.body = JSON.stringify(data);
+            }
+
+            try {
+                const response = await fetch(url, options);
+                const result = await response.json();
+                
+                // Manejo de errores 402/400 de negocio (ej. "No hay caja suficiente")
+                if (!response.ok || !result.ok) {
+                    throw new Error(result.mensaje || `Error ${response.status}: Fallo en la API.`);
+                }
+                
+                return result;
+            } catch (error) {
+                updateMessage(`❌ Error: ${error.message}`, 'bg-red-100 border-red-400 text-red-800');
+                // Devolvemos null para que el llamador pueda detenerse
+                return null;
+            }
+        }
+        
+        // Función de utilidad para actualizar el mensaje principal
+        function updateMessage(message, classes = 'bg-indigo-50 border-indigo-200 text-indigo-700') {
+            const msgEl = document.getElementById('resumenDiario');
+            msgEl.textContent = `Mensaje: ${message}`;
+            msgEl.className = `p-3 text-sm rounded-lg border font-medium ${classes}`;
+        }
+
+
+        // ------------------ MANEJO DE VISTAS Y DATOS ------------------
+
+        function showReport(reportName) {
+            const tabs = ['balance', 'resultados', 'flujo'];
+            tabs.forEach(tab => {
+                const isSelected = (tab === reportName);
+                document.getElementById(`report${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.toggle('hidden', !isSelected);
+                
+                const tabButton = document.getElementById(`tab${tab.charAt(0).toUpperCase() + tab.slice(1)}`);
+                tabButton.classList.toggle('border-blue-500', isSelected);
+                tabButton.classList.toggle('text-blue-600', isSelected);
+                tabButton.classList.toggle('border-b-2', isSelected);
+                tabButton.classList.toggle('text-gray-600', !isSelected);
+            });
+        }
+
+        // Función principal de renderizado de estado
+        function renderState(state) {
+            gameState = state;
+            const inv = state.inventario_fisico;
+            const anal = state.analisis_financiero;
+
+            // 1. Encabezado y Resumen
+            document.getElementById('currentDay').textContent = state.dia;
+            document.getElementById('totalDays').textContent = state.dias_totales;
+            document.getElementById('cajaTotal').textContent = `€ ${state.caja.toFixed(2)}`;
+            document.getElementById('currentPrice').textContent = `€ ${state.precio_venta.toFixed(2)}`;
+            
+            document.getElementById('nextDay').textContent = state.dia + 1;
+            document.getElementById('nextDayBtn').textContent = state.dia + 1;
+            document.getElementById('climaPrevio').textContent = state.clima_siguiente_dia;
+            
+            // Ocultar botón Simular si el juego ha terminado
+            const simBtn = document.getElementById('btnSimulate');
+            const simAdBtn = document.getElementById('btnSimulateWithAd');
+            if (state.dia > state.dias_totales) {
+                simBtn.textContent = 'Juego Terminado';
+                simBtn.disabled = true;
+                simBtn.classList.add('opacity-50');
+                simAdBtn.disabled = true;
+                simAdBtn.classList.add('opacity-50');
+            } else {
+                 simBtn.textContent = `Avanzar al Día ${state.dia + 1}`;
+                 simBtn.disabled = false;
+                 simBtn.classList.remove('opacity-50');
+                 simAdBtn.disabled = false;
+                 simAdBtn.classList.remove('opacity-50');
+            }
+            
+            updateMessage(state.resumen_ultimo_dia);
+
+            // 2. Inventario Físico
+            document.getElementById('invLimones').textContent = inv.limones;
+            document.getElementById('invAzucar').textContent = inv.azucar;
+            document.getElementById('invVasos').textContent = inv.vasos;
+            document.getElementById('invLimonada').textContent = inv.limonada_preparada;
+            document.getElementById('prodHoy').textContent = inv.producidas_hoy;
+            document.getElementById('limonadaInv').textContent = inv.limonada_preparada;
+
+            // 3. Balance
+            const balance = anal.balance;
+            document.getElementById('balanceExplicacion').textContent = balance.explicacion;
+            
+            document.getElementById('activoCaja').textContent = balance.activo.caja.toFixed(2);
+            document.getElementById('activoIngredientes').textContent = balance.activo.existencias_ingredientes.toFixed(2);
+            document.getElementById('activoLimonada').textContent = balance.activo.existencias_limonada.toFixed(2);
+            document.getElementById('activoTotal').textContent = balance.total_activo.toFixed(2);
+            document.getElementById('totalActivo').textContent = balance.total_activo.toFixed(2);
+            
+            document.getElementById('pnCapital').textContent = balance.patrimonio_neto.capital_social.toFixed(2);
+            document.getElementById('pnBeneficios').textContent = balance.patrimonio_neto.resultado_acumulado.toFixed(2);
+            document.getElementById('pasivoDeuda').textContent = balance.pasivo.deuda_a_corto_plazo.toFixed(2);
+            document.getElementById('pasivoPnTotal').textContent = balance.total_pasivo_patrimonio.toFixed(2);
+            document.getElementById('totalPasivoPN').textContent = balance.total_pasivo_patrimonio.toFixed(2);
+
+            const descuadreEl = document.getElementById('balanceDescuadre');
+            if (balance.descuadre_contable !== 0) {
+                descuadreEl.textContent = `⚠️ Descuadre Activo - (Pasivo+PN): ${balance.descuadre_contable.toFixed(2)} €`;
+            } else {
+                descuadreEl.textContent = `✅ Balance Cuadrado: Activo = Pasivo + Patrimonio Neto.`;
+            }
+
+            // 4. Cuenta de Resultados
+            const cta = anal.cuenta_resultados;
+            document.getElementById('resultadosExplicacion').textContent = cta.explicacion;
+            document.getElementById('resIngresos').textContent = cta.ingresos_por_ventas.toFixed(2);
+            document.getElementById('resCosteVentas').textContent = `(${cta.coste_de_ventas.toFixed(2)})`;
+            document.getElementById('resMargen').textContent = cta.margen_bruto.toFixed(2);
+            document.getElementById('resGastosOp').textContent = `(${cta.gastos_operativos.toFixed(2)})`;
+            document.getElementById('resBeneficio').textContent = cta.beneficio_neto_acumulado.toFixed(2);
+
+            // 5. Flujo de Caja
+            const flujo = anal.flujo_efectivo;
+            document.getElementById('flujoExplicacion').textContent = flujo.explicacion;
+            document.getElementById('flujoCobros').textContent = flujo.cobros_totales.toFixed(2);
+            document.getElementById('flujoPagos').textContent = `(${flujo.pagos_totales.toFixed(2)})`;
+            document.getElementById('flujoNeto').textContent = flujo.flujo_efectivo_neto.toFixed(2);
+            document.getElementById('flujoCajaActual').textContent = flujo.saldo_caja_actual.toFixed(2);
+
+            // 6. Historial
+            renderHistoryTable(state.historial);
+        }
+
+        function renderHistoryTable(historial) {
+            const tbody = document.getElementById('historyTable').querySelector('tbody');
+            tbody.innerHTML = ''; // Limpiar tabla
+            
+            historial.forEach(dayData => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-b hover:bg-gray-50';
+                
+                const beneficioClass = dayData.beneficio_dia >= 0 ? 'text-blue-700' : 'text-red-600';
+                const cajaClass = dayData.caja_final >= 0 ? 'text-green-700' : 'text-red-700';
+                
+                tr.innerHTML = `
+                    <td class="p-2 font-bold">${dayData.dia}</td>
+                    <td class="p-2">${dayData.clima}</td>
+                    <td class="p-2 text-right">${dayData.vendido}</td>
+                    <td class="p-2 text-right">${dayData.ingresos.toFixed(2)}</td>
+                    <td class="p-2 text-right font-medium ${beneficioClass}">${dayData.beneficio_dia.toFixed(2)}</td>
+                    <td class="p-2 text-right font-bold ${cajaClass}">${dayData.caja_final.toFixed(2)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ------------------ MANEJO DE ACCIONES ------------------
+
+        async function handleBuy() {
+            const limones = parseInt(document.getElementById('buyLimones').value) || 0;
+            const azucar = parseInt(document.getElementById('buyAzucar').value) || 0;
+            const vasos = parseInt(document.getElementById('buyVasos').value) || 0;
+            
+            const result = await fetchApi('buy', 'POST', { limones, azucar, vasos });
+            if (result && result.ok) {
+                fetchState(); // Recargar estado tras la acción
+            }
+        }
+
+        async function handleSetPrice() {
+            const precio = parseFloat(document.getElementById('newPrice').value);
+            const result = await fetchApi('set_price', 'POST', { precio });
+            if (result && result.ok) {
+                fetchState();
+            }
+        }
+
+        async function handleProduce() {
+            const cantidad = parseInt(document.getElementById('produceQty').value) || 0;
+            const result = await fetchApi('produce', 'POST', { cantidad });
+            if (result && result.ok) {
+                fetchState();
+            }
+        }
+        
+        async function handleSimulate(useDefaultAdSpend) {
+            let gasto_publicidad = 0;
+            if (useDefaultAdSpend) {
+                // Simular SIN gasto extra de publicidad (valor 0 o el que haya en el input pero lo ignoramos para no duplicar lógica)
+                gasto_publicidad = 0;
+            } else {
+                // Simular CON gasto de publicidad (lee del input)
+                gasto_publicidad = parseFloat(document.getElementById('adSpend').value) || 0.0;
+            }
+
+            // Deshabilitar botones mientras se simula
+            document.getElementById('btnSimulate').disabled = true;
+            document.getElementById('btnSimulateWithAd').disabled = true;
+            
+            // Simular y obtener el nuevo estado completo
+            const result = await fetchApi('simulate', 'POST', { gasto_publicidad });
+            
+            // Re-habilitar botones
+            document.getElementById('btnSimulate').disabled = false;
+            document.getElementById('btnSimulateWithAd').disabled = false;
+
+            if (result && result.ok) {
+                renderState(result.estado);
+                updateMessage(result.resultado_simulacion.mensaje, 'bg-green-100 border-green-400 text-green-800');
+            }
+        }
+
+        async function handleReset() {
+            if (confirm('¿Estás seguro de que quieres reiniciar el juego? Se perderá todo el progreso.')) {
+                const result = await fetchApi('reset', 'POST');
+                if (result && result.ok) {
+                    renderState(result.estado);
+                    updateMessage("Juego reiniciado al estado inicial.", 'bg-yellow-100 border-yellow-400 text-yellow-800');
+                }
+            }
+        }
+
+        // Función de carga inicial
+        async function fetchState() {
+            const state = await fetchApi('state');
+            if (state) {
+                renderState(state);
+            }
+        }
+        
+        // Inicialización
+        window.onload = () => {
+            showReport('balance'); // Mostrar Balance por defecto
+            fetchState();
+        };
+
+    </script>
+</body>
+</html>
+
