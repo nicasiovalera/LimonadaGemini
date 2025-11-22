@@ -9,7 +9,7 @@ Conceptos contables modelados:
 - Flujo de efectivo (cobros y pagos / Principio de Caja)
 - Inventarios (ingredientes y limonada preparada, usando el método PMP/FIFO implícito)
 
-Autor: Código didáctico (en español) - Mejorado
+Autor: Código didáctico (en español) - Versión Completa con Frontend Integrado
 """
 
 from dataclasses import dataclass, field
@@ -475,11 +475,11 @@ def parse_number(data: dict, key: str, default: float = 0.0, is_int: bool = Fals
     except (ValueError, TypeError):
         return default
 
+# --- AQUÍ ESTÁ EL CAMBIO PARA SERVIR EL INDEX.HTML ---
 @app.route("/")
 def index():
-    # En un despliegue real, serviría el frontend HTML
-    # Aquí vamos a asumir que el index.html está servido por separado (ej. CDN o S3)
-    return "API del Simulador de Limonada activa. Usa los endpoints /api/state, /api/buy, etc."
+    # Busca el archivo index.html en la misma carpeta y lo muestra
+    return send_from_directory('.', 'index.html')
 
 @app.route("/api/state", methods=["GET"])
 def api_state():
@@ -537,4 +537,5 @@ def api_reset():
 if __name__ == "__main__":
     port = int(os.environ.get('PORT', 5000))
     app.run(host="0.0.0.0", port=port)
+
 
